@@ -12,7 +12,8 @@
     "collections": [
       "projects",
       "tasks",
-      "team_members"
+      "team_members",
+      "subscriptions"
     ]
   }
 }

@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { projects, tasks, teamMembers, userSettings } from './database';
-import type { Project, Task, TeamMember, UserSettings } from '../types';
+import {projects, tasks, teamMembers, userSettings, subscriptions} from './database';
+import type {Project, Task, TeamMember, UserSettings, Subscription} from '../types';
 
 let usePrivyHook: any = null;
 try {
@@ -328,4 +328,61 @@ export function useUserSettings() {
   };
 
   return { settings, loading, error, update, refresh };
+}
+
+export function useSubscriptions(): UseCollectionReturn<Subscription> {
+  const [data, setData] = useState<Subscription[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const result = await subscriptions().get();
+      setData(result as Subscription[]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { refresh(); }, [refresh]);
+
+  const create = async (input: Omit<Subscription, 'id' | 'createdAt' | 'updatedAt'>) => {
+    const optimistic: Subscription = { ...input, id: crypto.randomUUID(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() } as Subscription;
+    setData(prev => [optimistic, ...prev]);
+    try {
+      await subscriptions().add({ ...input, createdAt: optimistic.createdAt });
+      await refresh();
+    } catch (err) {
+      setData(prev => prev.filter(p => p.id !== optimistic.id));
+      throw err;
+    }
+  };
+
+  const update = async (id: string, updates: Partial<Subscription>) => {
+    const original = data.find(p => p.id === id);
+    setData(prev => prev.map(p => p.id === id ? { ...p, ...updates } : p));
+    try {
+      await subscriptions().update(id, updates);
+    } catch (err) {
+      if (original) setData(prev => prev.map(p => p.id === id ? original : p));
+      throw err;
+    }
+  };
+
+  const remove = async (id: string) => {
+    const original = data.find(p => p.id === id);
+    setData(prev => prev.filter(p => p.id !== id));
+    try {
+      await subscriptions().delete(id);
+    } catch (err) {
+      if (original) setData(prev => [...prev, original]);
+      throw err;
+    }
+  };
+
+  return { data, loading, error, create, update, remove, refresh };
 }

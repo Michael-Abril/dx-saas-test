@@ -50,3 +50,13 @@ export interface UserSettings {
   // Timestamps
   updated_at: string;
 }
+
+export interface Subscription {
+  id: string;
+  plan: string;
+  status: string;
+  amount: number;
+  renewsAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
